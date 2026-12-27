@@ -1,0 +1,83 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>IT Helpdesk Tracker</title>
+</head>
+<body>
+  <h1>IT Helpdesk & Issue Tracker</h1>
+
+  <form id="ticket-form">
+    <input id="title" placeholder="Issue title (e.g., Projector no signal)" required />
+    <input id="description" placeholder="Details" required />
+    <select id="priority">
+      <option value="low">Low</option>
+      <option value="medium" selected>Medium</option>
+      <option value="high">High</option>
+    </select>
+    <button type="submit">Submit Ticket</button>
+  </form>
+
+  <ul id="ticket-list"></ul>
+
+  <script>
+    async function updateStatus(ticketId, status) {
+      const res = await fetch(`/api/tickets/${ticketId}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status, actor_id: 2 })
+      });
+      if (!res.ok) {
+        alert(`Could not update ticket #${ticketId} to ${status}`);
+        return;
+      }
+      loadTickets();
+    }
+
+    async function loadTickets() {
+      const res = await fetch("/api/tickets");
+      const rows = await res.json();
+      const list = document.getElementById("ticket-list");
+      list.innerHTML = "";
+      for (const t of rows) {
+        const li = document.createElement("li");
+        li.textContent = `#${t.id} [${t.status}] (${t.priority}) - ${t.title} — by ${t.requester_name}`;
+
+        if (t.status === "open") {
+          const startBtn = document.createElement("button");
+          startBtn.textContent = "Start Progress";
+          startBtn.onclick = () => updateStatus(t.id, "in_progress");
+          li.append(" ", startBtn);
+        }
+
+        if (t.status === "open" || t.status === "in_progress") {
+          const resolveBtn = document.createElement("button");
+          resolveBtn.textContent = "Resolve";
+          resolveBtn.onclick = () => updateStatus(t.id, "resolved");
+          li.append(" ", resolveBtn);
+        }
+
+        list.appendChild(li);
+      }
+    }
+
+    document.getElementById("ticket-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      await fetch("/api/tickets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: document.getElementById("title").value,
+          description: document.getElementById("description").value,
+          priority: document.getElementById("priority").value,
+          requester_id: 1
+        })
+      });
+      e.target.reset();
+      loadTickets();
+    });
+
+    loadTickets();
+  </script>
+</body>
+</html>
